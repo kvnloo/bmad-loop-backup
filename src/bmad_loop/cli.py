@@ -1149,11 +1149,14 @@ def cmd_validate(args: argparse.Namespace) -> int:
             pass
 
     # An ignore/exclude cannot shield renderer output that is already in the index.
+    # BMad's own `_bmad/render/.gitignore` stub is tracked on purpose and is exempt.
     # This is advisory: tracked output causes churn but does not prevent a session
     # from running. A failed git probe stays silent rather than fabricating an OK.
     if git_answers:
         try:
-            if verify.path_tracked(project, install.RENDER_DIR_REL):
+            if verify.path_tracked(project, install.RENDER_DIR_REL) and verify.path_tracked_beyond(
+                project, install.RENDER_DIR_REL, install.RENDER_STUB_REL
+            ):
                 report.warn(
                     "git.render-tracked",
                     f"{install.RENDER_DIR_REL}/ is tracked by git; run "

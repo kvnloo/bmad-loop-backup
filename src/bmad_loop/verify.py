@@ -5888,6 +5888,25 @@ def path_tracked_kind(repo: Path, rel: str) -> Literal["untracked", "file", "dir
     return "file" if entries == {os.fsencode(rel)} else "dir"
 
 
+def path_tracked_beyond(repo: Path, rel: str, exempt: str) -> bool:
+    """True when anything under repo-relative posix ``rel`` is tracked other than the
+    one file ``exempt``.
+
+    :func:`path_tracked` answers True for the stub BMad writes into `_bmad/render/`
+    just as it does for rendered output, so `git.render-tracked` could not tell a
+    tracked stub from a tracked snapshot. Reads the names, not only the emptiness, so
+    it is `-z` and the BYTES accessor for the reasons :func:`path_tracked_kind` gives,
+    and ``exempt`` is compared as `os.fsencode` bytes. Literal pathspec for the same
+    metacharacter reason as :func:`path_tracked`.
+
+    Raises GitError like every other probe in this module."""
+    proc = git_bytes(repo, "ls-files", "-z", "--", *_literal_specs([rel]))
+    if proc.returncode != 0:
+        merged = (proc.stdout + proc.stderr).decode("utf-8", "replace").strip()
+        raise GitError(f"git ls-files -z -- {rel} failed in {repo}: {merged}")
+    return any(entry != os.fsencode(exempt) for entry in proc.stdout.split(b"\0") if entry)
+
+
 def path_tracked_file(repo: Path, rel: str) -> bool:
     """True when repo-relative posix ``rel`` is tracked AND names a regular FILE rather
     than a directory prefix.

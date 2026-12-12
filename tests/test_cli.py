@@ -24572,6 +24572,45 @@ def test_validate_warns_when_renderer_output_is_already_tracked(project, monkeyp
     assert "git rm -r --cached _bmad/render" in warning["message"]
 
 
+def _track_render_stub(project):
+    """Commit the `.gitignore` stub BMad itself writes into `_bmad/render/`."""
+    stub = project.project / "_bmad" / "render" / ".gitignore"
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text("*\n!.gitignore\n", encoding="utf-8")
+    git(project.project, "add", "-f", "_bmad/render/.gitignore")
+    git(project.project, "commit", "-q", "-m", "track the render dir stub")
+
+
+def test_validate_is_silent_when_only_the_bmad_render_stub_is_tracked(
+    project, monkeypatch, capsys
+):
+    """#1087: BMad's own `_bmad/render/.gitignore` (`*` + `!.gitignore`) is tracked
+    on purpose, so a tree holding nothing else there has no rendered output to untrack.
+
+    Ablation: make the exemption match nothing and this reads `git.render-tracked`."""
+    _make_validate_pass(project, monkeypatch, capsys)
+    _track_render_stub(project)
+
+    findings = _validate_findings(project, capsys)
+    assert "git.render-tracked" not in findings
+
+
+def test_validate_still_warns_when_rendered_output_is_tracked_beside_the_stub(
+    project, monkeypatch, capsys
+):
+    """The exemption covers the stub alone: a tracked snapshot next to it still warns."""
+    _make_validate_pass(project, monkeypatch, capsys)
+    _track_render_stub(project)
+    _render_snapshot(project)
+    git(project.project, "add", "-f", "_bmad/render")
+    git(project.project, "commit", "-q", "-m", "track renderer output")
+
+    findings = _validate_findings(project, capsys)
+    warning = findings["git.render-tracked"]
+    assert warning["severity"] == "warning"
+    assert warning["detail"] == {"path": "_bmad/render"}
+
+
 def test_validate_is_silent_for_renderer_output_only_present_on_disk(project, monkeypatch, capsys):
     """Clearing leg: filesystem presence is not index membership."""
     _make_validate_pass(project, monkeypatch, capsys)
