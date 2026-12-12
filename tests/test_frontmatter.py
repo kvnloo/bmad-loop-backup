@@ -131,6 +131,18 @@ def test_indentation_on_the_status_line_survives(tmp_path):
     assert spec.read_bytes().decode() == "---\n  status: done\n---\nbody\n"
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_read_frontmatter_skips_leading_utf8_bom(tmp_path, newline):
+    """A byte-order mark ahead of the opening `---` (what PowerShell 5.1
+    `Set-Content -Encoding UTF8` writes) must not hide the block: the ticket readers
+    already skip it, so this reader answering `{}` made the same plan accepted by one
+    gate and rejected by the next."""
+    text = newline.join(["---", "ticket: 1", "status: built", "---", "", "# plan", ""])
+    spec = tmp_path / "plan.md"
+    spec.write_bytes(b"\xef\xbb\xbf" + text.encode("utf-8"))
+    assert frontmatter.read_frontmatter(spec) == {"ticket": 1, "status": "built"}
+
+
 def test_set_frontmatter_status_preserves_triple_dash_in_value(tmp_path):
     """A `---` inside a scalar is not the closing delimiter: status flips and the
     ---bearing title + body survive (a plain split("---", 2) corrupted this)."""

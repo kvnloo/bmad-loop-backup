@@ -285,6 +285,9 @@ breaking changes may land in a minor release.
 
 ### Fixed
 
+- Read a plan or spec that starts with a UTF-8 byte-order mark as the frontmatter it
+  carries, instead of retrying the dev session as "empty or invalid frontmatter" until the
+  ticket defers or the run pauses for a manual rollback.
 - Replay a finished run's kept unit (`resolve <run> --reverify --story`) in place when its
   build initialized a submodule, instead of failing on `git worktree move`; the run that
   holds the kept worktree is held from cleanup until the replay finishes.

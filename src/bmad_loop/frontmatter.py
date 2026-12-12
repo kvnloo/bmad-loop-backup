@@ -142,7 +142,9 @@ def read_frontmatter(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        text = path.read_text(encoding="utf-8")
+        # `utf-8-sig`, as the ticket readers decode a plan: a leading byte-order mark
+        # would otherwise sit ahead of the opening `---` and hide the whole block.
+        text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         # A non-UTF-8 file carries no readable frontmatter — degrade exactly like the
         # unparseable-YAML arm in `parse_frontmatter` above. Every status gate then
